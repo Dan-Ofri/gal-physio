@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:tidy": "node scripts/check-tidy.mjs",
+    "check:csp": "node scripts/check-csp.mjs",
     "clean:shots": "node scripts/prune-screenshots.mjs",
     "test": "playwright test",
     "test:ui": "playwright test --ui"
