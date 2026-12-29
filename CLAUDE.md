@@ -58,6 +58,7 @@ npm run build          # astro build
 npm run lint / lint:fix
 npm run format / format:check   # prettier, incl. prettier-plugin-tailwindcss (class sorting) — run before committing
 npm run check:tidy     # repo hygiene, runs in CI — see "Housekeeping"
+npm run check:csp      # after a build: every inline script is allowed by the policy in vercel.json, runs in CI
 npm run clean:shots    # prune screenshots/ topic folders untouched for 30 days (capture.mjs runs it too)
 npm test               # Playwright e2e (stop any `npm run dev` on 4321 first)
 ```
@@ -290,11 +291,15 @@ or by POSTing the hook. Preview deployments for feature branches are untouched
   a much narrower spread. Don't expect more than that from this job — most of
   what is left is the suite itself.
 
+- **Dependabot** (`.github/dependabot.yml`) opens one grouped PR a month for
+  packages and one for the CI actions. It skips major versions, and skips
+  Playwright because of the container tag above. Merging one to `main` deploys.
+
 ## Security headers (`vercel.json`)
 
 - `vercel.json` sets a strict `Content-Security-Policy` (plus `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`) applied by Vercel to every response.
 - `script-src` is locked to `'self'` plus four SHA-256 hashes — Astro inlines the small per-page `<script type="module">` blocks (Nav's menu toggle, `BaseLayout`'s scroll-reveal observer, `Contact`'s form handler, `Testimonials`' carousel dots) directly into the HTML instead of emitting external files, so a plain `'self'` would block them.
-- **If you edit the inline `<script>` in `Nav.astro`, `BaseLayout.astro`, `Contact.astro`, or `Testimonials.astro`, the browser will silently block it in production** (CSP violation, swallowed unless devtools console is open) because its hash changed. After such an edit, run `npm run build`, recompute the three hashes (`grep -o '<script type="module">.*</script>' dist/index.html` piped through a sha256/base64 step, or reuse the one-off Puppeteer check from the security review), and update the `script-src` value in `vercel.json` to match.
+- **If you edit the inline `<script>` in `Nav.astro`, `BaseLayout.astro`, `Contact.astro`, or `Testimonials.astro`, the browser will silently block it in production** (CSP violation, swallowed unless devtools console is open) because its hash changed. A package update can change it too, because Astro minifies these scripts. After either, run `npm run build && npm run check:csp` and put the hashes it prints into `script-src` in `vercel.json`. CI runs the same check, so a mismatch blocks the deploy.
 - **Google Analytics 4 is allowed through the CSP and loads only after consent** (added Nov 2026). `script-src` carries `https://www.googletagmanager.com` as a host (the tag is an external file, so it needs no hash); `img-src` and `connect-src` carry `*.google-analytics.com`, `*.analytics.google.com` and `*.googletagmanager.com`, which is Google's own list. The consent logic is `src/scripts/analytics.ts`, imported by `ConsentBanner.astro` (rendered in `BaseLayout`), which Astro emits as an external file, so it adds no hash either. The measurement ID is `SITE.analyticsId`. Nothing from Google is requested and no cookie is written until "אישור"; "לא תודה" loads nothing; `gal-consent` in localStorage remembers the answer; the footer and privacy page have a `data-consent-settings` button that reopens the banner, and withdrawing consent deletes the `_ga*` cookies. Ads features are off (`allow_google_signals: false`, ad consent signals denied), and the cookie lifetime is 13 months. Events: `phone_click`, `whatsapp_click`, `email_click` (clicks on `tel:`, `wa.me`/`/wa`, `mailto:` links, with `link_location` = sticky_bar, header, footer or the section id) and `generate_lead` (a real form submission, through the `contact-form-sent` event that `Contact.astro` dispatches; the honeypot branch does not). No form data is ever sent. `playwright.config.ts` gives every test an already-answered banner (`gal-consent=denied`), because an unanswered one covers the bottom of the page; `e2e/consent.spec.ts` resets that to test the banner. The tests stub Google, so they cannot see a CSP mistake: after any CSP edit, serve `dist/` with the generated `dist/_headers` policy in a real browser, accept, and check for violations and a request to `google-analytics.com/g/collect`. If the privacy page's section 8 or the data collected changes, update the policy in the same commit.
 - `style-src` keeps `'unsafe-inline'` because of the one inline `style="backdrop-filter:..."` in `Contact.astro`; everything else on the site is external CSS via Tailwind, so this is the only relaxation from a fully strict policy.
 

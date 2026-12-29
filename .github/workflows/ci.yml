@@ -51,6 +51,10 @@ jobs:
 
       - run: npm run build
 
+      # The browser silently blocks an inline script whose hash is missing from
+      # vercel.json, and the e2e suite runs without that policy.
+      - run: npm run check:csp
+
       # The Cloudflare deploy job ships exactly this build, so what was tested
       # is what goes out, and the site is not built a second time.
       - name: Keep the built site for the deploy job

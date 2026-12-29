@@ -1,0 +1,39 @@
+# One pull request a month for packages and one for the CI actions. Security
+# alerts are switched on in the repository settings and do not wait for these.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # A hijacked release is usually caught within days, so let new ones age.
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+    ignore:
+      # Major versions can need code changes, so they are done by hand.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Must match the container image tag in workflows/ci.yml, which Dependabot
+      # does not update. Bump the two together by hand.
+      - dependency-name: '@playwright/test'
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
