@@ -292,8 +292,11 @@ or by POSTing the hook. Preview deployments for feature branches are untouched
   what is left is the suite itself.
 
 - **Dependabot** (`.github/dependabot.yml`) opens one grouped PR a month for
-  packages and one for the CI actions. It skips major versions, and skips
-  Playwright because of the container tag above. Merging one to `main` deploys.
+  packages and one for the CI actions. For packages it skips major versions,
+  and Playwright because of the container tag above. For the actions it does
+  propose major versions, so read their release notes before merging. The
+  deploy jobs run only on `main`, so a PR does not test them. Merging one to
+  `main` deploys.
 
 ## Security headers (`vercel.json`)
 
