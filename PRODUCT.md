@@ -34,7 +34,7 @@ Physical clinic at Bloch 38, Tel Aviv-Yafo, **and home visits** at the patient's
 
 Static site (Astro), no backend/CMS — content updates require code changes. No online booking; conversion happens through manual contact (phone/WhatsApp/form).
 
-The contact form posts to Web3Forms and has worked end to end since Sep 2026 (see `CLAUDE.md` → Known issues). The success message promises a reply within 3 business days, which is Gal's own figure.
+The contact form posts to Web3Forms and sends Gal a second copy through Cloudflare (see `CLAUDE.md` → Boundaries). The success message promises a reply within 3 business days, which is Gal's own figure.
 
 ## Brand Commitments
 

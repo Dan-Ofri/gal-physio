@@ -38,8 +38,8 @@ export default [
     },
   },
   {
-    // A Cloudflare Worker: Request, Response and URL are runtime globals there.
-    files: ['redirect-www/**/*.js'],
+    // Cloudflare Workers: Request, Response and URL are runtime globals there.
+    files: ['redirect-www/**/*.js', 'worker/**/*.js'],
     languageOptions: {
       globals: { ...globals.browser },
     },
@@ -68,6 +68,7 @@ export default [
     // the first test run.
     ignores: [
       'dist/',
+      '.wrangler/',
       '.astro/',
       'node_modules/',
       '.claude/',

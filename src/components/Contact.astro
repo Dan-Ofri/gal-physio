@@ -486,6 +486,22 @@ const contactItems = [
     successEl.focus();
   }
 
+  async function send(url: string, data: Record<string, unknown>) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(data),
+      // Lets the slower route finish even if the visitor leaves the page.
+      keepalive: true,
+    });
+    // Web3Forms can answer 200 with { success: false } (inactive form, bad
+    // key, quota). Trusting res.ok alone showed the visitor a success screen
+    // while the lead was dropped.
+    if (!res.ok) throw new Error('Submission failed');
+    const payload = await res.json().catch(() => null);
+    if (payload?.success !== true) throw new Error('Submission rejected');
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validate()) return;
@@ -510,10 +526,11 @@ const contactItems = [
         document.getElementById('contact-message') as HTMLTextAreaElement
       ).value.trim();
 
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
+      // Two independent routes to Gal's inbox, sent together: Web3Forms, and a
+      // copy from the site's own Worker (worker/index.js). One is enough for the
+      // lead to arrive, so the visitor sees an error only when both fail.
+      await Promise.any([
+        send('https://api.web3forms.com/submit', {
           access_key: accessKey,
           subject: 'פנייה חדשה מהאתר: גל עופרי פיזיותרפיה',
           name,
@@ -523,14 +540,8 @@ const contactItems = [
           message: message || 'לא נכתבה הודעה. נא לחזור אל הפונה בטלפון.',
           botcheck,
         }),
-      });
-
-      // Web3Forms can answer 200 with { success: false } (inactive form, bad
-      // key, quota). Trusting res.ok alone showed the visitor a success screen
-      // while the lead was dropped.
-      if (!res.ok) throw new Error('Submission failed');
-      const payload = await res.json().catch(() => null);
-      if (payload && payload.success === false) throw new Error('Submission rejected');
+        send('/api/lead', { name, phone, message, botcheck }),
+      ]);
 
       showSuccess();
       // Only a real, accepted submission (not the honeypot branch above). The

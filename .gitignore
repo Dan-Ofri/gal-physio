@@ -56,3 +56,6 @@ screenshots/comps/
 
 .vercel
 .env*
+
+# Local Cloudflare simulation (wrangler dev)
+.wrangler/
