@@ -315,5 +315,6 @@ or by POSTing the hook. Preview deployments for feature branches are untouched
 
 ## Boundaries
 
+- **The contact form has two routes, and `worker/index.js` is the site's only server code.** The form posts to Web3Forms and to `/api/lead`, a Worker that emails the same lead to `SITE.email` through Cloudflare Email Sending. Two leads in December 2026 were recorded by Web3Forms and never emailed. Either route succeeding counts as sent, so a broken copy is invisible on the page: look for `Lead copy was not sent` in the Worker's logs. It needs `physiog.co.il` onboarded under Email Sending and `SITE.email` verified as a destination address in the Cloudflare account. Changing `SITE.email` means verifying the new address first. Keep the Worker to this one job.
 - Don't add a CMS, backend, or client-side framework (React/Vue/etc.) to solve something Astro + vanilla JS already handles — this site is intentionally static and dependency-light (check `package.json` before reaching for a new library).
 - Don't rename `--color-teal-*` tokens site-wide as a "cleanup" — it's a large, unrequested diff; note the misnomer instead if it comes up. (`--font-serif` → `--font-heading` was renamed in Sep 2026, but only because the heading face was being replaced anyway and the old name would have described a sans as a serif — a second misnomer rather than one removed.)

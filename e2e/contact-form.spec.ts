@@ -3,8 +3,13 @@ import { test, expect } from '@playwright/test';
 // The Web3Forms endpoint is a real third-party API and the access_key is live.
 // Tests never hit it: they intercept the request so validation/success/error UI
 // can be verified deterministically, offline, and without mailing Gal.
+// The second route, /api/lead, fails here unless a test says otherwise, so each
+// test shows what one route does on its own.
 test.describe('Contact form', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('**/api/lead', (route) =>
+      route.fulfill({ status: 502, contentType: 'application/json', body: '{"success":false}' })
+    );
     await page.goto('/');
     await page.locator('#contact').scrollIntoViewIfNeeded();
   });
@@ -113,6 +118,50 @@ test.describe('Contact form', () => {
       /לא נכתבה הודעה/
     );
   });
+
+  test('sends every lead by both routes', async ({ page }) => {
+    const sent: Record<string, Record<string, string>> = {};
+    for (const url of ['https://api.web3forms.com/submit', '**/api/lead'])
+      await page.route(url, (route) => {
+        sent[new URL(route.request().url()).pathname] = route.request().postDataJSON();
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: '{"success":true}',
+        });
+      });
+
+    await page.locator('#contact-name').fill('דנה כהן');
+    await page.locator('#contact-phone').fill('0501234567');
+    await page.locator('#contact-message').fill('כאב בגב תחתון.');
+    await page.locator('#submit-btn').click();
+
+    await expect(page.locator('#form-success')).toBeVisible();
+    await expect.poll(() => Object.keys(sent).sort()).toEqual(['/api/lead', '/submit']);
+    const lead = { name: 'דנה כהן', phone: '0501234567', message: 'כאב בגב תחתון.' };
+    expect(sent['/submit']).toMatchObject(lead);
+    expect(sent['/api/lead']).toEqual({ ...lead, botcheck: false });
+  });
+
+  for (const [name, status] of [
+    ['is down', 500],
+    ['answers 200 but rejects the lead', 200],
+  ] as const)
+    test(`the lead still goes through when Web3Forms ${name}`, async ({ page }) => {
+      await page.route('https://api.web3forms.com/submit', (route) =>
+        route.fulfill({ status, contentType: 'application/json', body: '{"success":false}' })
+      );
+      await page.route('**/api/lead', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' })
+      );
+
+      await page.locator('#contact-name').fill('דנה כהן');
+      await page.locator('#contact-phone').fill('0501234567');
+      await page.locator('#submit-btn').click();
+
+      await expect(page.locator('#form-success')).toBeVisible();
+      await expect(page.locator('#form-error-state')).toBeHidden();
+    });
 
   test('links to the FAQ from the form', async ({ page }) => {
     await expect(
